@@ -44,7 +44,7 @@ let subscription = null;
 
 let age = 25;
 
-age = "hello";
+
 
 // Receive browser push subscription
 app.post("/api/subscribe", (req, res) => {

@@ -2,7 +2,9 @@ const express = require("express");
 const cors = require("cors");
 const webpush = require("web-push");
 require("dotenv").config();
-const mongoose = require("mongoose");
+// const { pool, initializeDatabase } = require("./config/db");
+const { uploadSingleImage } = require("./middleware/upload.middleware");
+const { uploadImage } = require("./controllers/upload.controller");
 const app = express();
 
 const HIGH_BPM_THRESHOLD = 120;
@@ -17,35 +19,32 @@ webpush.setVapidDetails(
   process.env.VAPID_PRIVATE_KEY,
 );
 
-mongoose
-  .connect(process.env.MONGO_URI)
-  .then(() => {
-    console.log("Connected to MongoDB");
+async function startServer() {
+  try {
+    // await pool.query("SELECT 1");
+    // console.log("Connected to PostgreSQL RDS");
+    // await initializeDatabase();
 
     app.listen(PORT, "0.0.0.0", () => {
       console.log(`Backend running on port ${PORT}`);
     });
-  })
-  .catch((error) => {
-    console.error("MongoDB connection failed:", error);
-  });
+  } catch (error) {
+    console.error("Server startup failed:", error);
+    process.exit(1);
+  }
+}
 
-const heartRateSchema = new mongoose.Schema({
-  heartRate: {
-    type: Number,
-    required: true,
-  },
+startServer();
 
-  timestamp: {
-    type: Date,
-    default: Date.now,
-  },
-});
 
-const HeartRate = mongoose.model("HeartRate", heartRateSchema);
+
 
 // Store subscription temporarily
 let subscription = null;
+
+let age = 25;
+
+age = "hello";
 
 // Receive browser push subscription
 app.post("/api/subscribe", (req, res) => {
@@ -97,8 +96,9 @@ const sendHighHeartRateAlert = async () => {
 app.post("/api/heart-rate", async (req, res) => {
   try {
     const { heartRate } = req.body;
-  
+
     console.log("Received heart rate:", heartRate);
+
     // Validate heart rate
     if (
       typeof heartRate !== "number" ||
@@ -109,17 +109,20 @@ app.post("/api/heart-rate", async (req, res) => {
       });
     }
 
-    console.log("Received heart rate:", heartRate);
-
     // -------------------------
-    // Save to MongoDB
+    // Save to PostgreSQL RDS (disabled)
     // -------------------------
 
-    const record = await HeartRate.create({
-      heartRate: heartRate,
-    });
-
-    console.log("Heart rate saved to MongoDB");
+    // const result = await pool.query(
+    //   `INSERT INTO heart_rates (heart_rate)
+    //    VALUES ($1)
+    //    RETURNING id, heart_rate, timestamp`,
+    //   [heartRate],
+    // );
+    //
+    // const record = result.rows[0];
+    //
+    // console.log("Heart rate saved to PostgreSQL");
 
     // -------------------------
     // Check threshold
@@ -131,11 +134,13 @@ app.post("/api/heart-rate", async (req, res) => {
 
     res.status(201).json({
       ok: true,
-      message: "Heart rate saved successfully",
+      message: "Heart rate processed successfully",
       data: {
-        id: record._id,
-        heartRate: record.heartRate,
-        timestamp: record.timestamp,
+        // id: record.id,
+        // heartRate: Number(record.heart_rate),
+        // timestamp: record.timestamp,
+        heartRate,
+        timestamp: new Date().toISOString(),
       },
     });
   } catch (error) {
@@ -147,4 +152,10 @@ app.post("/api/heart-rate", async (req, res) => {
   }
 });
 
+app.post("/api/images/upload", uploadSingleImage, uploadImage);
 
+app.get("/health", (req, res) => {
+  res.status(200).json({
+    status: "ok",
+  });
+});
